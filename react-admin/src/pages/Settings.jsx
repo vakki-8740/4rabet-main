@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { getUI, saveUI, storageKB } from "../lib/admin.js";
 import { cacheRead, cacheWrite, deleteAll, isOnline, listComplaints } from "../lib/complaints.js";
 import { getLastError } from "../lib/fb.js";
+import { getLiveChat, saveLiveChat } from "../lib/liveChat.js";
 import { useComplaints } from "../lib/useComplaints.js";
 import Shell from "../ui/Shell.jsx";
 import LoginHistory from "../ui/LoginHistory.jsx";
@@ -211,6 +212,75 @@ export default function Settings() {
         setTestBusy(false);
         paintTelegram();
       });
+  };
+
+  /* ---------------- Live chat page link ---------------- */
+  const [live, setLive] = useState("");
+  const [liveSaved, setLiveSaved] = useState("");
+  const [liveBusy, setLiveBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+
+    getLiveChat().then((res) => {
+      if (!alive) return;
+      setLive(res.url || "");
+      setLiveSaved(res.url || "");
+    });
+
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const saveLive = (e) => {
+    if (e) e.preventDefault();
+    if (liveBusy) return;
+
+    const value = live.trim();
+    if (value && !/^https?:\/\//i.test(value)) {
+      toast("The link must start with https://", true);
+      return;
+    }
+
+    setLiveBusy(true);
+    saveLiveChat(value).then((res) => {
+      setLiveBusy(false);
+      if (res.ok) {
+        setLiveSaved(value);
+        toast(value ? "Live chat link saved" : "Built-in chat page is back");
+      } else if (/permission|insufficient|rules/i.test(String(res.error || ""))) {
+        toast(
+          "The link was not saved. Publish the latest firestore.rules in Firebase Console, then try again.",
+          true
+        );
+      } else {
+        toast(res.error || "Could not save the link", true);
+      }
+    });
+  };
+
+  const testLive = () => {
+    const value = (live || liveSaved).trim();
+    if (!value) {
+      toast("No link set - users get the built-in chat page", true);
+      return;
+    }
+    window.open(value, "_blank", "noopener");
+  };
+
+  const clearLive = () => {
+    setLive("");
+    setLiveBusy(true);
+    saveLiveChat("").then((res) => {
+      setLiveBusy(false);
+      if (res.ok) {
+        setLiveSaved("");
+        toast("Cleared - the built-in chat page will open");
+      } else {
+        toast(res.error || "Could not clear the link", true);
+      }
+    });
   };
 
   /* ---------------- Preferences ---------------- */
@@ -492,6 +562,52 @@ export default function Settings() {
             >
               Retry
             </button>
+          </div>
+        </section>
+
+        {/* LIVE CHAT LINK */}
+        <section className="adm-box" style={{ marginBottom: 14 }}>
+          <div className="adm-box-head">
+            <h2>Live Chat Page</h2>
+            <span style={{ color: liveSaved ? "#157a4d" : "#c2740a" }}>
+              {liveSaved ? "CUSTOM LINK" : "BUILT-IN"}
+            </span>
+          </div>
+
+          <div className="adm-hint">
+            When a visitor taps <b>Online Chat</b> in the user panel, this page opens instead of
+            the built-in chat. Leave it empty to keep the built-in chat page.
+          </div>
+
+          <form className="adm-form" onSubmit={saveLive}>
+            <label htmlFor="liveChatUrl">Chat page link</label>
+            <input
+              id="liveChatUrl"
+              type="url"
+              inputMode="url"
+              placeholder="https://t.me/yourchannel"
+              value={live}
+              onChange={(e) => setLive(e.target.value)}
+            />
+            <button className="btn btn--block" type="submit" disabled={liveBusy}>
+              {liveBusy ? "Saving..." : "Save Link"}
+            </button>
+          </form>
+
+          <div className="adm-form" style={{ display: "flex", flexDirection: "row", gap: 8, paddingTop: 0 }}>
+            <button type="button" className="btn btn--ghost" style={{ flex: 1 }} onClick={testLive}>
+              Open Link
+            </button>
+            <button type="button" className="btn btn--ghost" style={{ flex: 1 }} onClick={clearLive}>
+              Clear
+            </button>
+          </div>
+
+          <div className="adm-note">
+            Current link: <b>{liveSaved || "(none - the built-in chat page opens)"}</b>
+            <br />
+            The user panel reads this from Firestore, so it works on every phone. Publish the
+            latest <b>firestore.rules</b> once, otherwise only this browser keeps the link.
           </div>
         </section>
 

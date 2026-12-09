@@ -56,6 +56,17 @@ service cloud.firestore {
        user or a Cloud Function.
        ====================================================== */
 
+    /* ======================================================
+       APP SETTINGS  (live chat link)
+       ------------------------------------------------------
+       The user panel has to read this without logging in, so
+       read is public. Only the admin can change it.
+       ====================================================== */
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     match /chats/{chatId} {
 
       /* a user can create / update their own chat document */
