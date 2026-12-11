@@ -188,7 +188,18 @@
 
   /* ---------- Popup / Modal ---------- */
 
-  var REDIRECT_SECONDS = 5; /* auto-open the chat page after this many seconds */
+  /* Where "the chat" is: the link the admin set in Admin > Settings,
+     or the built-in chat page when no link is set. */
+  function openChat(ref) {
+    if (window.FourRLiveChat && typeof window.FourRLiveChat.go === "function") {
+      window.FourRLiveChat.go(ref || "");
+      return;
+    }
+    window.location.href = "online-chat.html" + (ref ? "?ref=" + encodeURIComponent(ref) : "");
+  }
+
+  var REDIRECT_SECONDS = 3; /* auto-open the chat page after this many seconds */
+  var currentRef = "";      /* the complaint id carried into the chat */
   var MODAL_TITLE = "Your Complaint Sent";
   var MODAL_TEXT = "Your complaint has been sent. Please wait up to 30 minutes and your problem will be fixed automatically. You can track the status in your Mailbox.";
 
@@ -247,7 +258,8 @@
       cd.hidden = true;
     }
 
-    function startCountdown(seconds) {
+    function startCountdown(seconds, ref) {
+      if (ref !== undefined) currentRef = ref;
       stopCountdown();
       var left = Math.max(1, seconds || 5);
       cd.hidden = false;
@@ -256,7 +268,7 @@
         left -= 1;
         if (left <= 0) {
           stopCountdown();
-          window.location.href = chat.href;
+          openChat(currentRef);
           return;
         }
         cd.textContent = "Opening the chat in " + left + (left === 1 ? " second..." : " seconds...");
@@ -278,6 +290,7 @@
       close: close,
       setRef: function (id) {
         /* carry the complaint ID into the chat page */
+        currentRef = id || "";
         chat.href = "online-chat.html" + (id ? "?ref=" + encodeURIComponent(id) : "");
       },
       startCountdown: startCountdown
@@ -859,7 +872,7 @@
           hidePreview(form);
           paintLimit(form);
           openModal(record.id);
-          if (modal.startCountdown) modal.startCountdown(REDIRECT_SECONDS);
+          if (modal.startCountdown) modal.startCountdown(REDIRECT_SECONDS, record.id);
 
           if (!saved) {
             console.warn("Complaint was not saved - storage may be full.");
